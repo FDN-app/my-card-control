@@ -4,6 +4,12 @@ import { useFinanzas } from '@/hooks/useFinanzas';
 import { useApp } from '@/lib/store';
 import { useSubscriptions } from '@/hooks/useSubscriptions';
 import { useCurrency } from '@/contexts/CurrencyContext';
+import { toMonthlyFactor } from '@/lib/data';
+import { getHoyArDate, formatYMD } from '@/lib/dateAR';
+
+// Fechas guardadas como 'YYYY-MM-DD' (hora Argentina): comparar por 'YYYY-MM' evita
+// sumar fechas futuras y no pierde el día 1 por la zona horaria.
+const esDelMes = (fecha: string, mes: string) => fecha.slice(0, 7) === mes;
 
 // FUENTE DE VERDAD:
 // - Ingresos Uber → tabla `jornadas` (campo facturado). NO registrar también en tabla ingresos.
@@ -17,65 +23,52 @@ export default function NetBalance() {
   const { subscriptions } = useSubscriptions();
   const { format } = useCurrency();
 
-  const now = new Date();
-  const startOfMonth    = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
-  const endOfLastMonth  = startOfMonth - 1;
+  const hoy = getHoyArDate();
+  const mesActual   = formatYMD(hoy).slice(0, 7);
+  const mesAnterior = formatYMD(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)).slice(0, 7);
 
   const metrics = useMemo(() => {
     const salario = configuracion?.salario_mensual || 0;
 
     // Ingresos tabla (fijo: sueldo en blanco / variable: extras que NO sean Uber)
     const ingresosTabMes = ingresos
-      .filter(i => new Date(i.fecha).getTime() >= startOfMonth)
+      .filter(i => esDelMes(i.fecha, mesActual))
       .reduce((a, i) => a + i.monto, 0);
 
     const ingresosTabUltMes = ingresos
-      .filter(i =>
-        new Date(i.fecha).getTime() >= startOfLastMonth &&
-        new Date(i.fecha).getTime() <= endOfLastMonth
-      )
+      .filter(i => esDelMes(i.fecha, mesAnterior))
       .reduce((a, i) => a + i.monto, 0);
 
     // Ingresos Uber desde jornadas (fuente de verdad para Uber)
     const facturadoUberMes = jornadas
-      .filter(j => new Date(j.fecha + 'T00:00:00').getTime() >= startOfMonth)
+      .filter(j => esDelMes(j.fecha, mesActual))
       .reduce((a, j) => a + j.facturado, 0);
 
     const facturadoUberUltMes = jornadas
-      .filter(j =>
-        new Date(j.fecha + 'T00:00:00').getTime() >= startOfLastMonth &&
-        new Date(j.fecha + 'T00:00:00').getTime() <= endOfLastMonth
-      )
+      .filter(j => esDelMes(j.fecha, mesAnterior))
       .reduce((a, j) => a + j.facturado, 0);
 
     // Gastos nafta Uber desde jornadas (fuente de verdad para nafta)
     const naftaUberMes = jornadas
-      .filter(j => new Date(j.fecha + 'T00:00:00').getTime() >= startOfMonth)
+      .filter(j => esDelMes(j.fecha, mesActual))
       .reduce((a, j) => a + j.gasto_nafta, 0);
 
     const naftaUberUltMes = jornadas
-      .filter(j =>
-        new Date(j.fecha + 'T00:00:00').getTime() >= startOfLastMonth &&
-        new Date(j.fecha + 'T00:00:00').getTime() <= endOfLastMonth
-      )
+      .filter(j => esDelMes(j.fecha, mesAnterior))
       .reduce((a, j) => a + j.gasto_nafta, 0);
 
     // Gastos diarios (sin nafta Uber, que ya viene de jornadas)
     const gastosMes = gastosDiarios
-      .filter(g => new Date(g.fecha).getTime() >= startOfMonth)
+      .filter(g => esDelMes(g.fecha, mesActual))
       .reduce((a, g) => a + g.monto, 0);
 
     const gastosUltMes = gastosDiarios
-      .filter(g =>
-        new Date(g.fecha).getTime() >= startOfLastMonth &&
-        new Date(g.fecha).getTime() <= endOfLastMonth
-      )
+      .filter(g => esDelMes(g.fecha, mesAnterior))
       .reduce((a, g) => a + g.monto, 0);
 
     const totalSubs = subscriptions
       .filter(s => s.estado === 'Activa')
-      .reduce((a, s) => a + s.monto, 0);
+      .reduce((a, s) => a + (Number(s.monto) || 0) * toMonthlyFactor(s.periodicidad), 0);
 
     const cuotas = Number(nextMonthTotal) || 0;
 
@@ -101,7 +94,7 @@ export default function NetBalance() {
       naftaUberMes,
     };
   }, [configuracion, ingresos, gastosDiarios, jornadas, nextMonthTotal, subscriptions,
-      startOfMonth, startOfLastMonth, endOfLastMonth]);
+      mesActual, mesAnterior]);
 
   const pct       = metrics.pctChange;
   const TrendIcon = pct > 0 ? TrendingUp : pct < 0 ? TrendingDown : Minus;
@@ -117,7 +110,7 @@ export default function NetBalance() {
 
       <p className="text-xs text-muted-foreground uppercase tracking-widest font-bold mb-2">Saldo Neto del Mes</p>
 
-      <div className="flex items-end gap-4 mb-6">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-1 mb-6">
         <p className={`text-5xl font-black tracking-tight ${netColor}`}
           style={{ filter: metrics.net >= 0 ? 'drop-shadow(0 0 12px hsl(153 100% 50% / 0.4))' : undefined }}>
           {format(metrics.net)}
@@ -130,14 +123,14 @@ export default function NetBalance() {
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4">
         {[
           { label: 'Ingresos',              value: metrics.totalIncome,                          color: 'text-success' },
           { label: 'Gastos diarios',        value: metrics.gastosDiariosTotal,                   color: 'text-destructive' },
           { label: 'Cuotas + Subs',         value: metrics.cuotas + metrics.totalSubs,           color: 'text-warning' },
         ].map(({ label, value, color }) => (
-          <div key={label} className="bg-secondary/30 rounded-xl p-3 border border-border/50">
-            <p className="text-[10px] text-muted-foreground uppercase tracking-widest mb-1">{label}</p>
+          <div key={label} className="bg-secondary/30 rounded-xl p-3 border border-border/50 flex items-center justify-between sm:block">
+            <p className="text-[10px] text-muted-foreground uppercase tracking-widest sm:mb-1">{label}</p>
             <p className={`text-lg font-bold ${color}`}>{format(value)}</p>
           </div>
         ))}
@@ -145,7 +138,7 @@ export default function NetBalance() {
 
       {/* Desglose Uber si hay datos */}
       {(metrics.facturadoUberMes > 0 || metrics.naftaUberMes > 0) && (
-        <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground border-t border-border/30 pt-3">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground border-t border-border/30 pt-3">
           <span className="uppercase tracking-widest font-semibold">Uber:</span>
           {metrics.facturadoUberMes > 0 && (
             <span className="text-success">+{format(metrics.facturadoUberMes)} facturado</span>

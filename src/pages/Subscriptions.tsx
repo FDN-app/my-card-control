@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Bell, Plus, CreditCard as CardIcon, Loader2, Trash2, CheckCircle2, Play } from 'lucide-react';
 import { useApp } from '@/lib/store';
-import { formatCurrency, type Subscription } from '@/lib/data';
+import { formatCurrency, toMonthlyFactor, type Subscription } from '@/lib/data';
 import { useSubscriptions } from '@/hooks/useSubscriptions';
 import SubscriptionDialog from '@/components/SubscriptionDialog';
 import PaymentOptionsModal from '@/components/PaymentOptionsModal';
@@ -19,13 +19,6 @@ export default function Subscriptions() {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [selectedSubForReactivation, setSelectedSubForReactivation] = useState<Subscription | null>(null);
   const [isReactivateModalOpen, setIsReactivateModalOpen] = useState(false);
-
-  const toMonthlyFactor = (periodicidad: string) => {
-    if (periodicidad === 'Semanal') return 365 / 12 / 7;
-    if (periodicidad === 'Quincenal') return 2;
-    if (periodicidad === 'Anual') return 1 / 12;
-    return 1; // Mensual
-  };
 
   const subMetrics = useMemo(() => {
     const today = new Date();
@@ -90,10 +83,10 @@ export default function Subscriptions() {
     <div className="space-y-8 animate-fade-in max-w-4xl mx-auto">
       <header className="flex flex-col md:flex-row justify-between md:items-end gap-4">
         <div>
-          <p className="text-muted-foreground text-sm font-medium mb-1 uppercase tracking-widest pl-1">Resumen del Mes</p>
+          <p className="text-muted-foreground text-sm font-medium mb-1 uppercase tracking-widest pl-1">Suscripciones y gastos del mes</p>
           <h2 className="text-3xl md:text-5xl font-black tracking-display text-foreground">
             {formatCurrency(subMetrics.monthlyTotal)}
-            <span className="text-lg text-muted-foreground/60 font-medium ml-3 lowercase">/ mes en suscripciones activas</span>
+            <span className="text-lg text-muted-foreground/60 font-medium ml-3 lowercase">/ mes en suscripciones y gastos activos</span>
           </h2>
         </div>
         <button
@@ -101,7 +94,7 @@ export default function Subscriptions() {
           className="bg-primary text-primary-foreground font-semibold px-5 py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors shadow-lg shadow-primary/20 interactive-press"
         >
           <Plus size={20} />
-          Nueva Suscripción
+          Agregar
         </button>
       </header>
 
@@ -125,7 +118,7 @@ export default function Subscriptions() {
         ) : error ? (
           <div className="surface-elevated p-10 rounded-2xl border border-destructive/30 flex flex-col items-center text-center">
             <Bell size={48} className="text-destructive mb-4 opacity-50" />
-            <h3 className="text-lg font-bold text-foreground">Error al cargar suscripciones</h3>
+            <h3 className="text-lg font-bold text-foreground">Error al cargar suscripciones y gastos</h3>
             <p className="text-muted-foreground text-sm mt-1 max-w-md">
               {(error as Error)?.message || 'Ocurrió un error. Revisá la configuración de la base de datos.'}
             </p>
@@ -133,10 +126,10 @@ export default function Subscriptions() {
         ) : subMetrics.items.length === 0 ? (
           <div className="surface-elevated p-10 rounded-2xl border border-dashed border-border flex flex-col items-center text-center opacity-70">
             <Bell size={48} className="text-muted-foreground mb-4 opacity-50" />
-            <h3 className="text-lg font-bold text-foreground">No hay suscripciones</h3>
+            <h3 className="text-lg font-bold text-foreground">No hay suscripciones ni gastos del mes</h3>
             <p className="text-muted-foreground text-sm mt-1 max-w-md">
               {filter === 'Todas' 
-                ? 'Agrega tus suscripciones como Netflix, Spotify o membresias para llevar un mejor control mensual.'
+                ? 'Agregá tus suscripciones (Netflix, Spotify, gimnasio) y los gastos del mes que tengas que pagar, como el médico.'
                 : `No se encontraron suscripciones con el estado: ${filter}`}
             </p>
           </div>

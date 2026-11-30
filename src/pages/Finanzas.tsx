@@ -1,9 +1,12 @@
 import React, { useState, useMemo } from 'react';
-import { Wallet, TrendingUp, TrendingDown, DollarSign, Send, MessageSquare, Plus, Trash2, AlertCircle, Pencil, Check, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Wallet, TrendingUp, TrendingDown, DollarSign, Send, MessageSquare, Plus, Trash2, AlertCircle, Pencil, Check, X, Car } from 'lucide-react';
 import { useFinanzas, type Ingreso, type GastoDiario } from '@/hooks/useFinanzas';
 import { useApp } from '@/lib/store';
 import { useSubscriptions } from '@/hooks/useSubscriptions';
+import { toMonthlyFactor } from '@/lib/data';
 import { chatWithFinanceAssistant } from '@/services/openai';
+import { getHoyArgentina, getHoyArDate, formatFechaCorta } from '@/lib/dateAR';
 import { toast } from 'sonner';
 
 const CATEGORIES = [
@@ -39,14 +42,16 @@ export default function Finanzas() {
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
 
-  // Calculations for current month
-  const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  // Calculations for current month.
+  // Las fechas se guardan como 'YYYY-MM-DD' (hora Argentina). Comparar por 'YYYY-MM'
+  // evita sumar fechas de otros meses y no pierde el día 1 por la zona horaria.
+  const arNow = getHoyArDate();
+  const mesActual = getHoyArgentina().slice(0, 7);
 
   // Mostrar todos los ingresos del mes (fijo y variable)
   const ingresosDelMes = useMemo(() => {
-    return ingresos.filter(i => new Date(i.fecha).getTime() >= startOfMonth);
-  }, [ingresos, startOfMonth]);
+    return ingresos.filter(i => i.fecha.slice(0, 7) === mesActual);
+  }, [ingresos, mesActual]);
 
   const totalIngresosVariable = useMemo(() =>
     ingresosDelMes.filter(i => i.tipo === 'variable').reduce((acc, i) => acc + i.monto, 0),
@@ -57,24 +62,27 @@ export default function Finanzas() {
     [ingresosDelMes]);
 
   const gastosDiariosDelMes = useMemo(() => {
-    return gastosDiarios.filter(g => new Date(g.fecha).getTime() >= startOfMonth);
-  }, [gastosDiarios, startOfMonth]);
+    return gastosDiarios.filter(g => g.fecha.slice(0, 7) === mesActual);
+  }, [gastosDiarios, mesActual]);
 
-  const totalSuscripciones = subscriptions.reduce((acc, sub) => acc + sub.monto, 0);
+  // Solo las activas, llevadas a su valor mensual (igual que en la pantalla de Suscripciones)
+  const totalSuscripciones = subscriptions
+    .filter(sub => sub.estado === 'Activa')
+    .reduce((acc, sub) => acc + (Number(sub.monto) || 0) * toMonthlyFactor(sub.periodicidad), 0);
   const totalTarjetas = Number(nextMonthTotal) || 0;
 
   // Uber: jornadas son la fuente de verdad. No registrar Uber también en tabla ingresos.
   const facturadoUberMes = useMemo(() =>
     jornadas
-      .filter(j => new Date(j.fecha + 'T00:00:00').getTime() >= startOfMonth)
+      .filter(j => j.fecha.slice(0, 7) === mesActual)
       .reduce((acc, j) => acc + j.facturado, 0),
-    [jornadas, startOfMonth]);
+    [jornadas, mesActual]);
 
   const naftaUberMes = useMemo(() =>
     jornadas
-      .filter(j => new Date(j.fecha + 'T00:00:00').getTime() >= startOfMonth)
+      .filter(j => j.fecha.slice(0, 7) === mesActual)
       .reduce((acc, j) => acc + j.gasto_nafta, 0),
-    [jornadas, startOfMonth]);
+    [jornadas, mesActual]);
 
   const salarioFijo = configuracion?.salario_mensual || 0;
   const totalIngresosVariables = totalIngresosVariable;
@@ -85,11 +93,25 @@ export default function Finanzas() {
 
   const saldoDisponible = totalIngresado - totalGastado;
 
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const daysRemaining = daysInMonth - now.getDate() + 1;
+  const daysInMonth = new Date(arNow.getFullYear(), arNow.getMonth() + 1, 0).getDate();
+  const daysRemaining = daysInMonth - arNow.getDate() + 1;
   const presupuestoDiario = saldoDisponible > 0 ? saldoDisponible / daysRemaining : 0;
 
   const porcentajeGastado = totalIngresado > 0 ? (totalGastado / totalIngresado) * 100 : 0;
+
+  // Lo que ya está comprometido al arrancar el mes vs. lo que se va gastando día a día
+  const comprometidoMes = totalTarjetas + totalSuscripciones;
+  const gastoDiaADia = totalGastosDiarios + naftaUberMes;
+
+  // Meta Uber: cuánto hay que facturar con Uber para cubrir todos los gastos del mes.
+  // El sueldo y los otros ingresos cubren una parte; Uber cubre el resto.
+  const ingresosSinUber = salarioFijo + totalIngresosFijo + totalIngresosVariables;
+  const necesarioUber = Math.max(0, totalGastado - ingresosSinUber);
+  const faltaUber = Math.max(0, necesarioUber - facturadoUberMes);
+  const sobranteUber = Math.max(0, facturadoUberMes - necesarioUber);
+  const uberPorDia = faltaUber / daysRemaining;
+  const uberPorSemana = faltaUber / Math.max(1, daysRemaining / 7);
+  const progresoUber = necesarioUber > 0 ? Math.min(100, (facturadoUberMes / necesarioUber) * 100) : 100;
 
   const formatter = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
 
@@ -109,7 +131,7 @@ export default function Finanzas() {
     if (!nuevoIngreso.monto) return;
     try {
       await addIngreso({
-        fecha: new Date().toISOString().split('T')[0],
+        fecha: getHoyArgentina(),
         monto: Number(nuevoIngreso.monto),
         descripcion: nuevoIngreso.descripcion || null,
         tipo: nuevoIngreso.tipo,
@@ -153,7 +175,7 @@ export default function Finanzas() {
     if (!nuevoGasto.monto) return;
     try {
       await addGastoDiario({
-        fecha: new Date().toISOString().split('T')[0],
+        fecha: getHoyArgentina(),
         monto: Number(nuevoGasto.monto),
         categoria: nuevoGasto.categoria,
         descripcion: nuevoGasto.descripcion || null,
@@ -260,28 +282,91 @@ export default function Finanzas() {
                 {porcentajeGastado >= 90 && <AlertCircle className="text-destructive animate-pulse" size={20} />}
              </h2>
 
-             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <div className="bg-secondary/30 p-4 rounded-xl border border-border/50">
+             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6">
+                <div className="bg-secondary/30 p-3 sm:p-4 rounded-xl border border-border/50">
                    <p className="text-xs text-muted-foreground uppercase tracking-widest mb-1">Ingresado</p>
-                   <p className="text-xl font-bold text-success">{formatter.format(totalIngresado)}</p>
+                   <p className="text-lg sm:text-xl font-bold text-success">{formatter.format(totalIngresado)}</p>
                 </div>
-                <div className="bg-secondary/30 p-4 rounded-xl border border-border/50">
+                <div className="bg-secondary/30 p-3 sm:p-4 rounded-xl border border-border/50">
                    <p className="text-xs text-muted-foreground uppercase tracking-widest mb-1">Gastado</p>
-                   <p className="text-xl font-bold text-destructive">{formatter.format(totalGastado)}</p>
+                   <p className="text-lg sm:text-xl font-bold text-destructive">{formatter.format(totalGastado)}</p>
                 </div>
-                <div className="bg-secondary/30 p-4 rounded-xl border border-border/50">
+                <div className="bg-secondary/30 p-3 sm:p-4 rounded-xl border border-border/50">
                    <p className="text-xs text-muted-foreground uppercase tracking-widest mb-1">Disponible</p>
-                   <p className="text-xl font-bold text-primary">{formatter.format(saldoDisponible)}</p>
+                   <p className="text-lg sm:text-xl font-bold text-primary">{formatter.format(saldoDisponible)}</p>
                 </div>
-                <div className="bg-secondary/30 p-4 rounded-xl border border-border/50">
+                <div className="bg-secondary/30 p-3 sm:p-4 rounded-xl border border-border/50">
                    <p className="text-xs text-muted-foreground uppercase tracking-widest mb-1">Por Día</p>
-                   <p className="text-xl font-bold text-foreground">{formatter.format(presupuestoDiario)}</p>
+                   <p className="text-lg sm:text-xl font-bold text-foreground">{formatter.format(presupuestoDiario)}</p>
                    <p className="text-[10px] text-muted-foreground mt-1">por {daysRemaining} días</p>
+                </div>
+             </div>
+
+             {/* De qué está hecho lo gastado */}
+             <div className="grid sm:grid-cols-2 gap-3 text-sm">
+                <div className="bg-secondary/20 border border-border/50 rounded-lg px-4 py-3">
+                   <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Ya comprometido al arrancar el mes</p>
+                   <p className="font-bold text-foreground mt-0.5">{formatter.format(comprometidoMes)}</p>
+                   <p className="text-xs text-muted-foreground">Tarjetas {formatter.format(totalTarjetas)} · Suscripciones y gastos del mes {formatter.format(totalSuscripciones)}</p>
+                </div>
+                <div className="bg-secondary/20 border border-border/50 rounded-lg px-4 py-3">
+                   <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Día a día</p>
+                   <p className="font-bold text-foreground mt-0.5">{formatter.format(gastoDiaADia)}</p>
+                   <p className="text-xs text-muted-foreground">Gastos del día {formatter.format(totalGastosDiarios)} · Nafta {formatter.format(naftaUberMes)}</p>
                 </div>
              </div>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-6">
+          {/* Meta Uber */}
+          <div className="glass-panel border-border p-6">
+             <div className="flex items-center justify-between gap-3 mb-4">
+                <h3 className="text-lg font-bold flex items-center gap-2 text-foreground"><Car className="text-primary" size={20}/> Meta Uber del mes</h3>
+                <Link to="/conductor" className="text-primary hover:underline text-sm whitespace-nowrap">Cargar en Conductor →</Link>
+             </div>
+
+             {necesarioUber === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                   Tu sueldo ya cubre los gastos del mes. Lo que hagas con Uber es extra
+                   {facturadoUberMes > 0 && <> (llevás <span className="font-semibold text-success">{formatter.format(facturadoUberMes)}</span>)</>}.
+                </p>
+             ) : faltaUber > 0 ? (
+                <>
+                   <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+                      <div>
+                         <p className="text-xs uppercase tracking-widest text-muted-foreground">Te falta facturar</p>
+                         <p className="text-3xl font-bold text-foreground">{formatter.format(faltaUber)}</p>
+                      </div>
+                      <div className="flex gap-4 text-sm">
+                         <div>
+                            <p className="text-xs text-muted-foreground">Por día</p>
+                            <p className="font-semibold text-foreground">≈ {formatter.format(uberPorDia)}</p>
+                         </div>
+                         <div>
+                            <p className="text-xs text-muted-foreground">Por semana</p>
+                            <p className="font-semibold text-foreground">≈ {formatter.format(uberPorSemana)}</p>
+                         </div>
+                      </div>
+                   </div>
+                   <div className="h-2 bg-secondary rounded-full mt-4 overflow-hidden">
+                      <div className="h-full bg-primary transition-all duration-700" style={{ width: `${progresoUber}%` }} />
+                   </div>
+                   <p className="text-xs text-muted-foreground mt-2">
+                      Cargado {formatter.format(facturadoUberMes)} de {formatter.format(necesarioUber)} · tu sueldo no alcanza para todo y Uber cubre la diferencia
+                   </p>
+                </>
+             ) : (
+                <>
+                   <p className="text-sm text-success font-semibold">¡Meta cumplida! Uber ya cubrió los gastos del mes.</p>
+                   <p className="text-sm text-muted-foreground mt-1">Lo que facturaste de más ({formatter.format(sobranteUber)}) es lo que tenés disponible.</p>
+                </>
+             )}
+
+             <p className="text-xs text-muted-foreground mt-4 border-t border-border/50 pt-3">
+                No hace falta cargar todos los días: una vez por semana, cargá en Conductor el total que te muestra la app de Uber y la nafta de esa semana.
+             </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="glass-panel border-border p-6">
               <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-foreground"><DollarSign className="text-primary"/> Ingreso Fijo Mensual</h3>
               {isEditingSalario ? (
@@ -294,7 +379,7 @@ export default function Finanzas() {
               ) : (
                  <div className="flex justify-between items-center bg-secondary/30 p-4 border border-border/50 rounded-xl">
                     <div>
-                      <p className="text-sm text-muted-foreground">Salario depositado</p>
+                      <p className="text-sm text-muted-foreground">Sueldo · se suma solo cada mes</p>
                       <p className="text-2xl font-bold text-foreground">{formatter.format(salarioFijo)}</p>
                     </div>
                     <button onClick={() => { setSalarioInput(salarioFijo.toString()); setIsEditingSalario(true); }} className="text-primary hover:underline text-sm">Editar</button>
@@ -306,15 +391,19 @@ export default function Finanzas() {
               <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-success"><TrendingUp className="text-success"/> Ingresos del Mes</h3>
 
               {/* Totales por tipo */}
-              <div className="grid grid-cols-2 gap-3 mb-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
                 <div className="bg-secondary/30 border border-border/50 rounded-lg p-3">
-                  <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Fijo (en blanco)</p>
+                  <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Fijo extra</p>
                   <p className="text-base font-bold text-foreground">{formatter.format(totalIngresosFijo)}</p>
                 </div>
                 <div className="bg-secondary/30 border border-border/50 rounded-lg p-3">
-                  <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Variable (Uber/extras)</p>
+                  <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Variable extra</p>
                   <p className="text-base font-bold text-foreground">{formatter.format(totalIngresosVariable)}</p>
                 </div>
+                <Link to="/conductor" className="col-span-2 sm:col-span-1 bg-primary/5 border border-primary/30 rounded-lg p-3 hover:bg-primary/10 transition-colors">
+                  <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Uber (Conductor)</p>
+                  <p className="text-base font-bold text-foreground">{formatter.format(facturadoUberMes)}</p>
+                </Link>
               </div>
 
               {/* Formulario */}
@@ -334,12 +423,13 @@ export default function Finanzas() {
                   >
                     Variable
                   </button>
-                  <input type="number" placeholder="Monto" className="flex-1 bg-secondary/50 border border-border rounded-lg px-3 py-2 text-sm text-foreground" value={nuevoIngreso.monto} onChange={e => setNuevoIngreso({...nuevoIngreso, monto: e.target.value})} required />
+                  <input type="number" placeholder="Monto" className="flex-1 min-w-0 bg-secondary/50 border border-border rounded-lg px-3 py-2 text-sm text-foreground" value={nuevoIngreso.monto} onChange={e => setNuevoIngreso({...nuevoIngreso, monto: e.target.value})} required />
                 </div>
                 <div className="flex gap-2">
-                  <input type="text" placeholder="Ej: Sueldo, Uber, Venta..." className="flex-1 bg-secondary/50 border border-border rounded-lg px-3 py-2 text-sm text-foreground" value={nuevoIngreso.descripcion} onChange={e => setNuevoIngreso({...nuevoIngreso, descripcion: e.target.value})} />
+                  <input type="text" placeholder="Ej: Aguinaldo, venta, changa..." className="flex-1 min-w-0 bg-secondary/50 border border-border rounded-lg px-3 py-2 text-sm text-foreground" value={nuevoIngreso.descripcion} onChange={e => setNuevoIngreso({...nuevoIngreso, descripcion: e.target.value})} />
                   <button type="submit" className="bg-success text-success-foreground p-2 rounded-lg"><Plus size={20}/></button>
                 </div>
+                <p className="text-[11px] text-muted-foreground">Uber no se carga acá: va en Conductor, así no se suma dos veces.</p>
               </form>
 
               <div className="space-y-2 max-h-48 overflow-y-auto">
@@ -393,12 +483,12 @@ export default function Finanzas() {
                              </span>
                              <div>
                                <p className="font-medium text-foreground">{formatter.format(ing.monto)}</p>
-                               <p className="text-xs text-muted-foreground">{ing.descripcion || 'Sin descripción'} • {new Date(ing.fecha).toLocaleDateString()}</p>
+                               <p className="text-xs text-muted-foreground">{ing.descripcion || 'Sin descripción'} • {formatFechaCorta(ing.fecha)}</p>
                              </div>
                            </div>
-                           <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                             <button onClick={() => openEditIngreso(ing)} className="text-muted-foreground hover:text-primary p-1 rounded"><Pencil size={14}/></button>
-                             <button onClick={() => deleteIngreso(ing.id)} className="text-muted-foreground hover:text-destructive p-1 rounded"><Trash2 size={14}/></button>
+                           <div className="flex gap-1">
+                             <button onClick={() => openEditIngreso(ing)} title="Editar" aria-label="Editar ingreso" className="text-muted-foreground hover:text-primary p-2 rounded"><Pencil size={16}/></button>
+                             <button onClick={() => { if (confirm(`¿Borrar el ingreso de ${formatter.format(ing.monto)}?`)) deleteIngreso(ing.id); }} title="Borrar" aria-label="Borrar ingreso" className="text-muted-foreground hover:text-destructive p-2 rounded"><Trash2 size={16}/></button>
                            </div>
                         </div>
                       )}
@@ -415,7 +505,10 @@ export default function Finanzas() {
       {activeTab === 'gastos' && (
         <div className="space-y-6 animate-fade-in">
            <div className="glass-panel border-border p-6">
-              <h2 className="text-xl font-bold mb-6 text-foreground flex items-center gap-2"><TrendingDown className="text-destructive"/> Registrar Gasto</h2>
+              <h2 className="text-xl font-bold mb-1 text-foreground flex items-center gap-2"><TrendingDown className="text-destructive"/> Registrar Gasto</h2>
+              <p className="text-xs text-muted-foreground mb-6">
+                Acá va lo que pagás en efectivo o por transferencia en el día (comida, súper, etc.). Lo que pagás con tarjeta va en Nuevo Gasto, y la nafta de Uber en Conductor.
+              </p>
               <form onSubmit={handleAddGasto} className="space-y-4">
                  <div className="grid grid-cols-2 gap-4">
                    <div>
@@ -497,13 +590,13 @@ export default function Finanzas() {
                          <div className="flex justify-between items-center p-3 bg-secondary/30 border border-border/50 rounded-xl hover:bg-secondary/50 transition-colors group">
                             <div className="flex flex-col">
                                <span className="font-medium text-foreground">{g.categoria}</span>
-                               <span className="text-xs text-muted-foreground">{g.descripcion || g.medio_pago} • {new Date(g.fecha).toLocaleDateString()}</span>
+                               <span className="text-xs text-muted-foreground">{g.descripcion || g.medio_pago} • {formatFechaCorta(g.fecha)}</span>
                             </div>
                             <div className="flex items-center gap-3">
                                <span className="font-bold text-destructive">{formatter.format(g.monto)}</span>
-                               <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                 <button onClick={() => openEditGasto(g)} className="text-muted-foreground hover:text-primary p-1 rounded"><Pencil size={14}/></button>
-                                 <button onClick={() => deleteGastoDiario(g.id)} className="text-muted-foreground hover:text-destructive p-1 rounded"><Trash2 size={14}/></button>
+                               <div className="flex gap-1">
+                                 <button onClick={() => openEditGasto(g)} title="Editar" aria-label="Editar gasto" className="text-muted-foreground hover:text-primary p-2 rounded"><Pencil size={16}/></button>
+                                 <button onClick={() => { if (confirm(`¿Borrar el gasto de ${formatter.format(g.monto)}?`)) deleteGastoDiario(g.id); }} title="Borrar" aria-label="Borrar gasto" className="text-muted-foreground hover:text-destructive p-2 rounded"><Trash2 size={16}/></button>
                                </div>
                             </div>
                          </div>

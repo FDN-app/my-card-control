@@ -63,5 +63,13 @@ export interface Subscription {
 
 export const INITIAL_SUBSCRIPTIONS: Subscription[] = [];
 
+/** Cuánto pesa por mes una suscripción según su periodicidad */
+export const toMonthlyFactor = (periodicidad: string) => {
+  if (periodicidad === 'Semanal') return 365 / 12 / 7;
+  if (periodicidad === 'Quincenal') return 2;
+  if (periodicidad === 'Anual') return 1 / 12;
+  return 1; // Mensual
+};
+
 export const formatCurrency = (val: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(val);

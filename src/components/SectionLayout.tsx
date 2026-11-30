@@ -10,7 +10,7 @@ export const SECTIONS = {
     { icon: Wallet,     label: 'Mis Finanzas',   short: 'Finanzas', path: '/finanzas' },
     { icon: PlusCircle, label: 'Nuevo Gasto',    short: 'Nuevo',    path: '/gastos/nuevo', match: ['/gastos'] },
     { icon: CreditCard, label: 'Medios de Pago', short: 'Pagos',    path: '/tarjetas' },
-    { icon: Bell,       label: 'Suscripciones',  short: 'Subs',     path: '/suscripciones' },
+    { icon: Bell,       label: 'Suscripciones y gastos del mes', short: 'Subs y gastos', path: '/suscripciones' },
   ],
   metas: [
     { icon: Target, label: 'Metas de Ahorro', short: 'Metas',     path: '/metas' },
@@ -51,7 +51,7 @@ export default function SectionLayout({ section }: { section: SectionKey }) {
                 <Icon size={16} className="shrink-0" />
                 {/* En celular va la etiqueta corta para que entren todas sin scroll */}
                 <span className="md:hidden truncate">{tab.short}</span>
-                <span className="hidden md:inline">{tab.label}</span>
+                <span className="hidden md:inline whitespace-normal text-center leading-tight">{tab.label}</span>
               </button>
             );
           })}

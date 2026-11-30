@@ -1,10 +1,11 @@
 # Estado — CuotaCtrl
 
 ## 🔁 Último traspaso
-- **Fecha / IA:** 2026-11-04 · Claude — (1) menú agrupado en 4 secciones con pestañas: commits `e82da52` + `0b0ddcd`, publicado. (2) Cuotas: botón **Pagar** en cada gasto (también con 1 cuota) → dialog "Pagar todo" o **pago parcial** (`modificaciones_cuotas[n].pagado_parcial`, sin migración); lo parcial se descuenta de proyección y pendiente; "Pagado" queda visible hasta eliminar. Cada gasto muestra "Vence <fecha>" y la flechita (ahora en todos los gastos) abre un panel **Detalle** (medio de pago, fecha de compra, próximo vencimiento, cuotas, interés) + desglose. Arreglado `nextMonthTotal` en `store.tsx` (sumaba gastos de 1 cuota ya pagos).
-- **Archivos (2, sin commit):** `src/pages/CardDetail.tsx`, `src/lib/data.ts`, `src/lib/store.tsx`. Build y tests OK; falta que Tano lo pruebe en local.
-- **Quedó a medias:** Renovar (Tano tiene que definir qué es). Dashboard (`Index.tsx`) y `useFinanzas.ts` no consideran pagos parciales.
-- **Próximo paso:** OK de Tano → commit. Después, uno por vez: Conductor (borrar días con resumen mensual), avisos de suscripciones por Supabase, 5 avisos de comidas. Ver Pendientes. Sigue 🚨 credenciales.
+- **Fecha / IA:** 2026-11-30 · Claude — Finanzas: tarjeta **Meta Uber del mes** (gastos − sueldo − otros ingresos = lo que tiene que cubrir Uber; muestra lo que falta, por día y por semana) + fila "Ya comprometido (tarjetas + suscripciones) / Día a día (gastos + nafta)". Uber se carga **solo en Conductor**, y se puede cargar por semana. Renombre: "Suscripciones y gastos del mes" (pestaña en `SectionLayout.tsx`, que ahora deja bajar de renglón los nombres largos).
+- **Arreglos:** el mes se filtra por `YYYY-MM` en Finanzas y en el inicio (`NetBalance.tsx`): antes sumaba fechas futuras y perdía el día 1. Fechas de alta en hora AR (`src/lib/dateAR.ts`, nuevo en `main`). Suscripciones: solo activas y en valor mensual (`toMonthlyFactor` en `src/lib/data.ts`). Botones editar/borrar siempre visibles, con confirmación. Celular: sin scroll lateral (`min-w-0` en el `<main>` de `AppLayout.tsx`) y montos sin cortar.
+- **Validación:** `tsc` OK; `eslint` solo marca el `as any` viejo de `Finanzas.tsx`. Probado en pantalla con sesión, en escritorio y en 375px (todas las pantallas sin scroll lateral ni texto cortado). Commit en `main`, **sin push: no publicado**.
+- **Datos:** el ingreso manual "uber" de $1.800.000 tiene fecha de diciembre: el 1/12 Tano lo borra o le corrige la fecha.
+- **Próximo paso:** push con OK de Tano. Después: tipo "Única vez" para gastos sueltos (antes revisar la columna `periodicidad` de `suscripciones` en Supabase), Renovar, mezclar `main` ↔ `personal`. Traspaso anterior en `docs/historial.md`. Sigue 🚨 credenciales.
 
 ## Cómo está hoy
 - Funciona en producción. Funcionalidades: ver tabla de la sección 3 de `CUOTACTRL_MASTER.md`.

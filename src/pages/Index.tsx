@@ -400,7 +400,7 @@ export default function Dashboard() {
           )}
 
           {/* Upcoming Subscriptions */}
-          <h2 className="text-xl font-bold text-foreground pt-4">Suscripciones próximas</h2>
+          <h2 className="text-xl font-bold text-foreground pt-4">Suscripciones y gastos próximos</h2>
           {subMetrics.length === 0 ? (
             <div className="surface-elevated p-5 rounded-xl border border-dashed border-border flex flex-col items-center text-center opacity-70">
               <Bell className="text-muted-foreground mb-2" />

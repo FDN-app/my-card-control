@@ -101,7 +101,7 @@ export default function SubscriptionDialog({ open, onOpenChange, subscriptionToE
       <DialogContent className="glass-card border-none text-foreground max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-2xl font-black tracking-tight">
-            {subscriptionToEdit ? 'Editar Suscripción' : 'Nueva Suscripción'}
+            {subscriptionToEdit ? 'Editar' : 'Nueva suscripción o gasto'}
           </DialogTitle>
         </DialogHeader>
 
@@ -220,7 +220,7 @@ export default function SubscriptionDialog({ open, onOpenChange, subscriptionToE
           >
             {isSubmitting ? (
                <><Loader2 className="animate-spin" size={20} /> Procesando...</>
-            ) : subscriptionToEdit ? 'Guardar Cambios' : 'Crear Suscripción'}
+            ) : subscriptionToEdit ? 'Guardar Cambios' : 'Guardar'}
           </button>
         </form>
       </DialogContent>

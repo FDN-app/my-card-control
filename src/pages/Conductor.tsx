@@ -200,18 +200,18 @@ export default function Conductor() {
       </p>
       <div className="grid grid-cols-3 gap-3">
         {montoJornada !== undefined && (
-          <div className="bg-primary/10 border border-primary/20 rounded-xl p-3 text-center">
+          <div className="bg-primary/10 border border-primary/20 rounded-xl p-2 sm:p-3 text-center">
             <p className="text-[10px] uppercase tracking-widest text-primary">Esta jornada</p>
-            <p className="font-bold text-primary text-lg">{fmt.format(montoJornada)}</p>
+            <p className="font-bold text-primary text-base sm:text-lg">{fmt.format(montoJornada)}</p>
           </div>
         )}
-        <div className="bg-secondary/40 border border-border/50 rounded-xl p-3 text-center">
+        <div className="bg-secondary/40 border border-border/50 rounded-xl p-2 sm:p-3 text-center">
           <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Semana</p>
-          <p className="font-bold text-foreground text-lg">{fmt.format(Math.round(netoSemana * apartarPct / 100))}</p>
+          <p className="font-bold text-foreground text-base sm:text-lg">{fmt.format(Math.round(netoSemana * apartarPct / 100))}</p>
         </div>
-        <div className="bg-secondary/40 border border-border/50 rounded-xl p-3 text-center">
+        <div className="bg-secondary/40 border border-border/50 rounded-xl p-2 sm:p-3 text-center">
           <p className="text-[10px] uppercase tracking-widest text-muted-foreground">Mes</p>
-          <p className="font-bold text-foreground text-lg">{fmt.format(Math.round(netoMes * apartarPct / 100))}</p>
+          <p className="font-bold text-foreground text-base sm:text-lg">{fmt.format(Math.round(netoMes * apartarPct / 100))}</p>
         </div>
       </div>
     </div>
@@ -256,9 +256,12 @@ export default function Conductor() {
       {tab === 'jornada' && (
         <div className="space-y-4 animate-fade-in">
           <div className="glass-panel border-border p-6">
-            <h2 className="text-lg font-bold mb-4 text-foreground flex items-center gap-2">
-              <Car size={18} className="text-primary" /> Cerrar el día
+            <h2 className="text-lg font-bold mb-1 text-foreground flex items-center gap-2">
+              <Car size={18} className="text-primary" /> Cargar día o semana
             </h2>
+            <p className="text-xs text-muted-foreground mb-4">
+              ¿No cargás todos los días? Una vez por semana poné el total que te muestra la app de Uber y la nafta de esa semana (con la fecha del último día).
+            </p>
             <form onSubmit={handleSaveForm} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
