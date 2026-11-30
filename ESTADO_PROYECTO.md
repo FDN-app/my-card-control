@@ -3,9 +3,9 @@
 ## 🔁 Último traspaso
 - **Fecha / IA:** 2026-11-30 · Claude — Finanzas: tarjeta **Meta Uber del mes** (gastos − sueldo − otros ingresos = lo que tiene que cubrir Uber; muestra lo que falta, por día y por semana) + fila "Ya comprometido (tarjetas + suscripciones) / Día a día (gastos + nafta)". Uber se carga **solo en Conductor**, y se puede cargar por semana. Renombre: "Suscripciones y gastos del mes" (pestaña en `SectionLayout.tsx`, que ahora deja bajar de renglón los nombres largos).
 - **Arreglos:** el mes se filtra por `YYYY-MM` en Finanzas y en el inicio (`NetBalance.tsx`): antes sumaba fechas futuras y perdía el día 1. Fechas de alta en hora AR (`src/lib/dateAR.ts`, nuevo en `main`). Suscripciones: solo activas y en valor mensual (`toMonthlyFactor` en `src/lib/data.ts`). Botones editar/borrar siempre visibles, con confirmación. Celular: sin scroll lateral (`min-w-0` en el `<main>` de `AppLayout.tsx`) y montos sin cortar.
-- **Validación:** `tsc` OK; `eslint` solo marca el `as any` viejo de `Finanzas.tsx`. Probado en pantalla con sesión, en escritorio y en 375px (todas las pantallas sin scroll lateral ni texto cortado). Commit en `main`, **sin push: no publicado**.
+- **Validación:** `tsc` OK; `eslint` solo marca el `as any` viejo de `Finanzas.tsx`. Probado en pantalla con sesión, en escritorio y en 375px (todas las pantallas sin scroll lateral ni texto cortado). Commit `2e6508c` en `main`, con push y **publicado en Vercel** (verificado en `cuotactrl.vercel.app`).
 - **Datos:** el ingreso manual "uber" de $1.800.000 tiene fecha de diciembre: el 1/12 Tano lo borra o le corrige la fecha.
-- **Próximo paso:** push con OK de Tano. Después: tipo "Única vez" para gastos sueltos (antes revisar la columna `periodicidad` de `suscripciones` en Supabase), Renovar, mezclar `main` ↔ `personal`. Traspaso anterior en `docs/historial.md`. Sigue 🚨 credenciales.
+- **Próximo paso:** el 1/12 Tano borra o corrige el ingreso de $1.800.000. Después: tipo "Única vez" para gastos sueltos (antes revisar la columna `periodicidad` de `suscripciones` en Supabase), Renovar, mezclar `main` ↔ `personal`. Traspaso anterior en `docs/historial.md`. Sigue 🚨 credenciales.
 
 ## Cómo está hoy
 - Funciona en producción. Funcionalidades: ver tabla de la sección 3 de `CUOTACTRL_MASTER.md`.
