@@ -77,18 +77,21 @@ export default function Dashboard() {
   };
 
   const metrics = useMemo(() => {
+    const linkedExpenses = expenses.filter(expense =>
+      cards.some(card => String(card.id) === String(expense.cardId))
+    );
     const cardMetrics = cards.map(card => {
       const projected = getCardProjected(card.id);
       return { ...card, projected, available: card.budget - projected, usage: card.budget > 0 ? (projected / card.budget) * 100 : 0 };
     });
 
-    const endingSoon = expenses
+    const endingSoon = linkedExpenses
       .map(expense => ({ expense, remaining: getPendingInstallmentNumbers(expense).length }))
       .filter(({ remaining }) => remaining > 0 && remaining <= 2)
       .map(({ expense, remaining }) => ({ ...expense, remaining }));
 
     const categoryMap: Record<string, number> = {};
-    expenses
+    linkedExpenses
       .filter(e => getPendingInstallmentNumbers(e).length > 0)
       .forEach(e => {
         const cuota = e.installmentAmount || Math.round(e.total / e.installments);
@@ -96,7 +99,7 @@ export default function Dashboard() {
       });
     const pieData = Object.entries(categoryMap).map(([name, value]) => ({ name, value }));
 
-    const completedExpenses = expenses.filter(e => getPendingInstallmentNumbers(e).length === 0);
+    const completedExpenses = linkedExpenses.filter(e => getPendingInstallmentNumbers(e).length === 0);
 
     return { cardMetrics, endingSoon, pieData, completedExpenses };
   }, [cards, expenses, alertThreshold, getCardProjected]);

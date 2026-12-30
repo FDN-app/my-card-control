@@ -224,9 +224,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const nextMonthTotal = useMemo(() =>
     expenses
+      .filter(e => cards.some(card => String(card.id) === String(e.cardId)))
       .filter(e => getPendingInstallmentNumbers(e).length > 0)
       .reduce((acc, e) => acc + (e.installmentAmount || Math.round(e.total / e.installments)), 0),
-  [expenses]);
+  [cards, expenses]);
 
   const totalBudget = useMemo(() => cards.reduce((acc, c) => acc + c.budget, 0), [cards]);
 
