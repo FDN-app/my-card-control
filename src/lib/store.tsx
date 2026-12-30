@@ -177,7 +177,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const { mutateAsync: mutateUpdateExpense } = useMutation({
     mutationFn: async (expense: Expense) => {
-      const { error } = await supabase.from('gastos').update({
+      const { data, error } = await supabase.from('gastos').update({
         tarjeta_id: expense.cardId || null,
         descripcion: expense.desc,
         monto_total: expense.total,
@@ -188,8 +188,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         monto_cuota: expense.installmentAmount,
         periodicidad: expense.periodicidad || 'mensual',
         modificaciones_cuotas: expense.modificaciones_cuotas || {},
-      }).eq('id', expense.id);
+      }).eq('id', expense.id).select('id');
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('No se pudo guardar el gasto: no se encontró el registro o no hay permisos.');
+      }
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['expenses'] });
