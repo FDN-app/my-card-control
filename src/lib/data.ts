@@ -38,6 +38,15 @@ export interface Expense {
   tasa_interes?: number;
 }
 
+/** Cuotas que todavía no están pagadas ni eliminadas. */
+export function getPendingInstallmentNumbers(expense: Expense): number[] {
+  return Array.from({ length: expense.installments }, (_, index) => index + 1)
+    .filter(numero => {
+      const modificacion = expense.modificaciones_cuotas?.[numero];
+      return !modificacion?.eliminada && !modificacion?.pagada && numero >= expense.current;
+    });
+}
+
 export type AppView = 'dashboard' | 'cards' | 'card-detail' | 'new-expense' | 'import' | 'settings';
 
 export const CATEGORIES = [

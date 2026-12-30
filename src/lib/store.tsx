@@ -2,7 +2,7 @@ import React, { createContext, useContext, useMemo, type ReactNode } from 'react
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/AuthContext';
-import { type CreditCard, type Expense } from '@/lib/data';
+import { getPendingInstallmentNumbers, type CreditCard, type Expense } from '@/lib/data';
 import { toast } from 'sonner';
 
 interface AppState {
@@ -215,14 +215,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const getCardProjected = React.useCallback((cardId: string) => {
     return expenses
-      .filter(e => String(e.cardId) === String(cardId) && e.current <= e.installments)
+      .filter(e => String(e.cardId) === String(cardId) && getPendingInstallmentNumbers(e).length > 0)
       .reduce((acc, e) => acc + (e.installmentAmount || Math.round(e.total / e.installments)), 0);
   }, [expenses]);
 
   const nextMonthTotal = useMemo(() =>
     expenses
-      // current = primera cuota sin pagar; si supera installments, ya está todo pago
-      .filter(e => e.current <= e.installments)
+      .filter(e => getPendingInstallmentNumbers(e).length > 0)
       .reduce((acc, e) => acc + (e.installmentAmount || Math.round(e.total / e.installments)), 0),
   [expenses]);
 

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertCircle, ChevronRight, Bell, Printer, History, Sparkles, Loader2, TrendingUp, CreditCard, PlusCircle } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { useApp } from '@/lib/store';
-import { formatCurrency } from '@/lib/data';
+import { formatCurrency, getPendingInstallmentNumbers } from '@/lib/data';
 import { CreditCardVisual } from '@/components/CreditCardVisual';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -82,16 +82,21 @@ export default function Dashboard() {
       return { ...card, projected, available: card.budget - projected, usage: card.budget > 0 ? (projected / card.budget) * 100 : 0 };
     });
 
-    const endingSoon = expenses.filter(e => e.installments > 1 && (e.installments - e.current) <= 2);
+    const endingSoon = expenses
+      .map(expense => ({ expense, remaining: getPendingInstallmentNumbers(expense).length }))
+      .filter(({ remaining }) => remaining > 0 && remaining <= 2)
+      .map(({ expense, remaining }) => ({ ...expense, remaining }));
 
     const categoryMap: Record<string, number> = {};
-    expenses.forEach(e => {
-      const cuota = e.installmentAmount || Math.round(e.total / e.installments);
-      categoryMap[e.category] = (categoryMap[e.category] || 0) + cuota;
-    });
+    expenses
+      .filter(e => getPendingInstallmentNumbers(e).length > 0)
+      .forEach(e => {
+        const cuota = e.installmentAmount || Math.round(e.total / e.installments);
+        categoryMap[e.category] = (categoryMap[e.category] || 0) + cuota;
+      });
     const pieData = Object.entries(categoryMap).map(([name, value]) => ({ name, value }));
 
-    const completedExpenses = expenses.filter(e => e.current >= e.installments && e.installments > 1);
+    const completedExpenses = expenses.filter(e => getPendingInstallmentNumbers(e).length === 0);
 
     return { cardMetrics, endingSoon, pieData, completedExpenses };
   }, [cards, expenses, alertThreshold, getCardProjected]);
@@ -378,7 +383,7 @@ export default function Dashboard() {
           ) : (
             <div className="space-y-3">
               {metrics.endingSoon.map(exp => {
-                const remaining = exp.installments - exp.current;
+                const remaining = exp.remaining;
                 return (
                   <div key={exp.id} className="surface-elevated p-4 rounded-xl flex justify-between items-center interactive-press">
                     <div>
