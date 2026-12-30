@@ -40,11 +40,6 @@ export interface Expense {
 
 /** Cuotas que todavía no están pagadas ni eliminadas. */
 export function getPendingInstallmentNumbers(expense: Expense): number[] {
-  // Compatibilidad con gastos antiguos: en compras de varias cuotas, `current`
-  // queda en la última cuota cuando ya se terminó (por ejemplo, 5/5).
-  // Los gastos de una sola cuota sí usan 1/1 como pendiente.
-  if (expense.installments > 1 && expense.current >= expense.installments) return [];
-
   return Array.from({ length: expense.installments }, (_, index) => index + 1)
     .filter(numero => {
       const modificacion = expense.modificaciones_cuotas?.[numero];
