@@ -2,6 +2,25 @@ import { CreditCard as CreditCardIcon } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { formatCurrency, type CreditCard } from '@/lib/data';
 
+const CARD_GRADIENTS = {
+  blue: 'from-blue-600 to-indigo-700',
+  red: 'from-red-600 to-rose-700',
+  green: 'from-emerald-600 to-teal-700',
+  violet: 'from-violet-600 to-purple-700',
+  orange: 'from-orange-500 to-amber-600',
+} as const;
+
+function displayGradient(card: CreditCard) {
+  const raw = String(card.gradient ?? '').toLowerCase();
+  const known = Object.values(CARD_GRADIENTS);
+  if (known.includes(card.gradient as (typeof known)[number])) return card.gradient;
+  if (raw.includes('orange') || raw.includes('amber') || /naranja/i.test(card.name)) return CARD_GRADIENTS.orange;
+  if (raw.includes('red') || raw.includes('rose') || /rojo/i.test(card.name)) return CARD_GRADIENTS.red;
+  if (raw.includes('green') || raw.includes('emerald') || raw.includes('teal') || /efectivo|verde/i.test(`${card.bank} ${card.name}`)) return CARD_GRADIENTS.green;
+  if (raw.includes('violet') || raw.includes('purple') || /violeta|morado/i.test(card.name)) return CARD_GRADIENTS.violet;
+  return CARD_GRADIENTS.blue;
+}
+
 interface Props {
   card: CreditCard;
   projected: number;
@@ -10,11 +29,12 @@ interface Props {
 
 export function CreditCardVisual({ card, projected, onClick }: Props) {
   const usage = card.budget > 0 ? (projected / card.budget) * 100 : 0;
+  const gradient = displayGradient(card);
 
   return (
     <div
       onClick={onClick}
-      className={`relative overflow-hidden rounded-3xl p-6 h-48 bg-gradient-to-br ${card.gradient} border border-white/20 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.7)] flex flex-col justify-between group interactive-press ${onClick ? 'cursor-pointer hover:shadow-[0_0_30px_rgba(255,255,255,0.2)]' : ''}`}
+      className={`relative overflow-hidden rounded-3xl p-6 h-48 bg-gradient-to-br ${gradient} border border-white/20 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.7)] flex flex-col justify-between group interactive-press ${onClick ? 'cursor-pointer hover:shadow-[0_0_30px_rgba(255,255,255,0.2)]' : ''}`}
     >
       {/* Glass overlay */}
       <div className="absolute inset-0 bg-black/10 backdrop-blur-[2px] z-0" />
